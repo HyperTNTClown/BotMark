@@ -604,10 +604,10 @@ impl Client {
         }
     }
 
-    pub async fn join_server(&self, address: SocketAddr, name: String) {
+    pub async fn join_server(&self, address: SocketAddr, name: String, host: String) {
         self.send_packet(&SHandShake {
             protocol_version: VarInt(VERSION.protocol_version()),
-            server_address: address.ip().to_string().into_boxed_str(),
+            server_address: host.into_boxed_str(),
             server_port: address.port(),
             next_state: pumpkin_protocol::ConnectionState::Login,
         })

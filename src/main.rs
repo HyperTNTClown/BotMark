@@ -54,6 +54,10 @@ pub struct Args {
 async fn main() {
     simple_logger::init_with_level(log::Level::Info).unwrap();
     let args = Arc::new(Args::parse());
+    let host = args.ip.rsplit_once(':')
+    .map(|(h, _)| h.trim_start_matches('[').trim_end_matches(']'))
+    .unwrap_or(&args.ip)
+    .to_string();
     let address = args.ip.to_socket_addrs().unwrap().next().unwrap();
     let bot_count = args.count;
     log::info!(
@@ -140,7 +144,7 @@ async fn main() {
             };
             let client = Arc::new(Client::new(stream));
 
-            client.join_server(address, format!("BOT_{i}")).await;
+            client.join_server(address, format!("BOT_{i}"), host.clone()).await;
             let cloned_args = args.clone();
             let client_tick = client.clone();
             let tick_handle = tokio::spawn(async move {
