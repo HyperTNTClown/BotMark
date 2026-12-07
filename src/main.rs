@@ -6,7 +6,6 @@ use client::Client;
 use tokio::{net::TcpStream, time::timeout};
 
 use std::net::ToSocketAddrs;
-use tokio::net::addr::sealed::ToSocketAddrsPriv;
 
 mod bedrock;
 mod client;
