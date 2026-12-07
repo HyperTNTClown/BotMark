@@ -676,12 +676,13 @@ impl Client {
                     .await
             }
             id if id == CLoginDisconnect::to_id(VERSION) => {
-                match CLoginDisconnect::read(&mut bytebuf, &VERSION) {
-                    Ok(disconnect) => log::error!("Kicking in Login State: {:?}", disconnect),
-                    Err(err) => log::error!("Kicking in Login State (failed to decode reason): {err}"),
-                }
-                self.close().await;
-            }
+    eprintln!("RAW LOGIN DISCONNECT PAYLOAD: {:?}", packet.payload);
+    match CLoginDisconnect::read(&mut bytebuf, &VERSION) {
+        Ok(reason) => log::error!("Kicking in Login State: {reason:?}"),
+        Err(err) => log::error!("Kicking in Login State decode error: {err} | raw: {:?}", packet.payload),
+    }
+    self.close().await;
+}
             id if id == CLoginSuccess::to_id(VERSION) => {
                 log::trace!("Login -> Config");
                 self.send_packet(&SLoginAcknowledged).await;
