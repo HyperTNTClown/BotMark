@@ -475,6 +475,18 @@ impl Client {
         let cur_pitch = self.current_pitch.load();
         let cur_on_ground = self.on_ground.load(Ordering::Relaxed);
 
+        if !cur_x.is_finite()
+            || !cur_y.is_finite()
+            || !cur_z.is_finite()
+            || !cur_yaw.is_finite()
+            || !cur_pitch.is_finite()
+        {
+            return;
+        }
+
+        let safe_yaw = cur_yaw % 360.0;
+        let safe_pitch = cur_pitch.clamp(-90.0, 90.0);
+
         let last_x = self.last_sent_x.load();
         let last_y = self.last_sent_y.load();
         let last_z = self.last_sent_z.load();
@@ -487,7 +499,7 @@ impl Client {
             || (cur_z - last_z).abs() > 1e-4;
 
         let rot_changed =
-            (cur_yaw - last_yaw).abs() > 0.01 || (cur_pitch - last_pitch).abs() > 0.01;
+            (safe_yaw - last_yaw).abs() > 0.01 || (safe_pitch - last_pitch).abs() > 0.01;
 
         let ground_changed = cur_on_ground != last_on_ground;
         let ticks_since_sync = self.ticks_since_last_sync.fetch_add(1, Ordering::Relaxed);
@@ -497,11 +509,18 @@ impl Client {
         if pos_changed && rot_changed {
             self.send_packet(&SPlayerPositionRotation {
                 position: Vector3::new(cur_x, cur_y, cur_z),
-                yaw: cur_yaw,
-                pitch: cur_pitch,
+                yaw: safe_yaw,
+                pitch: safe_pitch,
                 collision,
             })
             .await;
+            self.last_sent_x.store(cur_x);
+            self.last_sent_y.store(cur_y);
+            self.last_sent_z.store(cur_z);
+            self.last_sent_yaw.store(safe_yaw);
+            self.last_sent_pitch.store(safe_pitch);
+            self.last_sent_on_ground
+                .store(cur_on_ground, Ordering::Relaxed);
             self.ticks_since_last_sync.store(0, Ordering::Relaxed);
         } else if pos_changed {
             self.send_packet(&SPlayerPosition {
@@ -509,30 +528,33 @@ impl Client {
                 collision,
             })
             .await;
+            self.last_sent_x.store(cur_x);
+            self.last_sent_y.store(cur_y);
+            self.last_sent_z.store(cur_z);
+            self.last_sent_on_ground
+                .store(cur_on_ground, Ordering::Relaxed);
             self.ticks_since_last_sync.store(0, Ordering::Relaxed);
         } else if rot_changed {
             self.send_packet(&SPlayerRotation {
-                yaw: cur_yaw,
-                pitch: cur_pitch,
+                yaw: safe_yaw,
+                pitch: safe_pitch,
                 ground: cur_on_ground,
             })
             .await;
+            self.last_sent_yaw.store(safe_yaw);
+            self.last_sent_pitch.store(safe_pitch);
+            self.last_sent_on_ground
+                .store(cur_on_ground, Ordering::Relaxed);
             self.ticks_since_last_sync.store(0, Ordering::Relaxed);
         } else if ground_changed || ticks_since_sync >= 20 {
             self.send_packet(&SSetPlayerGround {
                 on_ground: cur_on_ground,
             })
             .await;
+            self.last_sent_on_ground
+                .store(cur_on_ground, Ordering::Relaxed);
             self.ticks_since_last_sync.store(0, Ordering::Relaxed);
         }
-
-        self.last_sent_x.store(cur_x);
-        self.last_sent_y.store(cur_y);
-        self.last_sent_z.store(cur_z);
-        self.last_sent_yaw.store(cur_yaw);
-        self.last_sent_pitch.store(cur_pitch);
-        self.last_sent_on_ground
-            .store(cur_on_ground, Ordering::Relaxed);
     }
 
     async fn tick_swing(&self) {
