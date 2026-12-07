@@ -52,7 +52,7 @@ pub struct Args {
 async fn main() {
     simple_logger::init_with_level(log::Level::Info).unwrap();
     let args = Arc::new(Args::parse());
-    let address = args.ip.parse::<SocketAddr>().unwrap();
+    let address = args.ip.to_socket_addrs().unwrap().next().unwrap();
     let bot_count = args.count;
     log::info!(
         "{} Bots will Join {} with a delay of {}ms",
