@@ -676,7 +676,10 @@ impl Client {
                     .await
             }
             id if id == CLoginDisconnect::to_id(VERSION) => {
-                log::error!("Kicking in Login State");
+                match CLoginDisconnect::read(&mut bytebuf, &VERSION) {
+                    Ok(disconnect) => log::error!("Kicking in Login State: {:?}", disconnect),
+                    Err(err) => log::error!("Kicking in Login State (failed to decode reason): {err}"),
+                }
                 self.close().await;
             }
             id if id == CLoginSuccess::to_id(VERSION) => {
